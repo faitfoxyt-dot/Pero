@@ -1,0 +1,26 @@
+# Выпуск новой версии Перо.
+# Ветка upload-vX.Y.Z содержит upload/Pero-Setup.exe.part-* (куски по 20 МБ), upload/SHA256 и upload/NOTES.md.
+# Workflow склеивает установщик, сверяет контрольную сумму, создаёт релиз vX.Y.Z с Pero-Setup.exe и удаляет ветку.
+name: publish
+on:
+  push:
+    branches: ['upload-v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Собрать установщик
+        run: |
+          cat upload/Pero-Setup.exe.part-* > Pero-Setup.exe
+          echo "$(cat upload/SHA256)  Pero-Setup.exe" | sha256sum -c -
+      - name: Создать релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME#upload-}"
+          gh release create "$TAG" Pero-Setup.exe --repo "$GITHUB_REPOSITORY" --target main --title "Перо ${TAG#v}" --notes-file upload/NOTES.md --latest
+      - name: Удалить временную ветку
+        run: git push origin --delete "$GITHUB_REF_NAME"
